@@ -4,23 +4,25 @@
 # (or a proof system with a universal/transparent setup).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p build
+node scripts/generate-circuit.mjs "${ELECTION_CONFIG:-config/election.json}"
 SNARKJS="npx snarkjs"
 
 echo "==> Compiling circuit"
-npx circom2 circuits/ballot.circom --r1cs --wasm -o build
+node scripts/compile-circuit.cjs
+POT_POWER="$(node scripts/ptau-power.mjs)"
+POT_FINAL="build/pot${POT_POWER}_final.ptau"
 
-if [ ! -f build/pot15_final.ptau ]; then
-  echo "==> Powers of tau (phase 1, 2^15)"
-  $SNARKJS powersoftau new bn128 15 build/pot15_0.ptau
-  $SNARKJS powersoftau contribute build/pot15_0.ptau build/pot15_1.ptau \
+if [ ! -f "$POT_FINAL" ]; then
+  echo "==> Powers of tau (phase 1, 2^${POT_POWER})"
+  $SNARKJS powersoftau new bn128 "$POT_POWER" "build/pot${POT_POWER}_0.ptau"
+  $SNARKJS powersoftau contribute "build/pot${POT_POWER}_0.ptau" "build/pot${POT_POWER}_1.ptau" \
     --name="dev" -e="$(head -c 32 /dev/urandom | xxd -p -c 64)"
-  $SNARKJS powersoftau prepare phase2 build/pot15_1.ptau build/pot15_final.ptau
-  rm -f build/pot15_0.ptau build/pot15_1.ptau
+  $SNARKJS powersoftau prepare phase2 "build/pot${POT_POWER}_1.ptau" "$POT_FINAL"
+  rm -f "build/pot${POT_POWER}_0.ptau" "build/pot${POT_POWER}_1.ptau"
 fi
 
 echo "==> Circuit-specific setup (phase 2)"
-$SNARKJS groth16 setup build/ballot.r1cs build/pot15_final.ptau build/ballot_0.zkey
+$SNARKJS groth16 setup build/ballot.r1cs "$POT_FINAL" build/ballot_0.zkey
 $SNARKJS zkey contribute build/ballot_0.zkey build/ballot.zkey \
   --name="dev" -e="$(head -c 32 /dev/urandom | xxd -p -c 64)"
 $SNARKJS zkey export verificationkey build/ballot.zkey build/verification_key.json

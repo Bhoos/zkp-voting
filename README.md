@@ -26,6 +26,8 @@ See [DESIGN.md](DESIGN.md) for the full protocol, threat model and path to produ
 
 Requires Node 20+. The setup step runs a local, single-party trusted setup for development (about 3–4 minutes).
 
+Set `candidates` and `treeDepth` in `config/election.json` before setup. The tree holds up to `2 ** treeDepth` voter tokens. Run `npm run setup` again after changing either value; the circuit and keys depend on them. To use another config file, set `ELECTION_CONFIG` for setup, demo, and tests.
+
 ```bash
 npm install
 ```
@@ -50,7 +52,7 @@ npm test
 
 ## Limits of the prototype
 
-- Circuit is fixed at 3 candidates and 1,024 tokens (`Ballot(10, 3)`).
+- Circuit parameters are chosen at setup time; changing the candidate count or tree depth requires a new Groth16 setup.
 - Groth16 setup is local and single-party: **not secure for a real election**.
 - One authority generates all tokens; reconciliation (ballots ≤ check-ins) bounds, but doesn't prevent, insider stuffing.
 - No paper trail or risk-limiting audit yet.
