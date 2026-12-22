@@ -52,6 +52,27 @@ test('honest booth election tallies correctly and verifies', async () => {
   assert.deepEqual(await failed(election, boardJson, tally), []);
 });
 
+test('verifier reports malformed published records with paths', async () => {
+  const e = clone(election);
+  delete e.trustees.publicKey;
+  assert.match((await failed(e, boardJson, tally)).join('\n'), /Record schema/);
+  const messages = [];
+  await verifyElection(e, boardJson, tally, (message) => messages.push(message));
+  assert.match(messages.join('\n'), /election\.trustees\.publicKey: is required/);
+
+  const b = clone(boardJson);
+  b.entries[0].proof.pi_a.pop();
+  messages.length = 0;
+  await verifyElection(election, b, tally, (message) => messages.push(message));
+  assert.match(messages.join('\n'), /board\.entries\[0\]\.proof\.pi_a: needs at least 3 item/);
+
+  const t = clone(tally);
+  t.schemaVersion = 2;
+  messages.length = 0;
+  await verifyElection(election, boardJson, t, (message) => messages.push(message));
+  assert.match(messages.join('\n'), /tally\.schemaVersion: expected 1/);
+});
+
 test('voters find their cast tracking codes; spoiled codes show the choice', () => {
   for (const code of codes) assert.equal(checkTrackingCode(election, code, boardJson, board.lookup(code)).status, 'cast');
   assert.deepEqual(checkTrackingCode(election, spoiled.code, boardJson), { status: 'spoiled', choice: 0 });

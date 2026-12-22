@@ -20,6 +20,7 @@ export function createElection({ name, candidates, dkgTranscript, commitments, v
   if (verificationKey.nPublic !== 5 + 4 * candidates.length) throw new Error('verification key does not match candidate count');
   const tree = new PoseidonTree(treeDepth, commitments);
   return {
+    schemaVersion: 1,
     name,
     electionId: electionIdFor(name).toString(),
     candidates,
@@ -116,7 +117,7 @@ export class BulletinBoard {
 
   toJSON() {
     const json = { entries: this.entries, root: boardRoot(this.hashes()), spoiled: this.spoiled, precincts: this.precincts };
-    return { ...json, digest: boardDigest(json) };
+    return { schemaVersion: 1, ...json, digest: boardDigest(json) };
   }
 }
 
@@ -138,6 +139,7 @@ export function runTally(election, boardJson, trustees) {
   const partials = sums.map(({ c1 }) => trustees.map((tr) => partialDecrypt(tr, c1)));
   const counts = sums.map(({ c2 }, i) => smallDiscreteLog(combine(c2, partials[i]), boardJson.entries.length));
   return {
+    schemaVersion: 1,
     aggregate: sums.map(({ c1, c2 }) => ({ c1: ptToJson(c1), c2: ptToJson(c2) })),
     partials,
     counts,

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zkf-voting:schemas:tally.v1.schema.json",
+  "title": "tally.json version 1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "aggregate",
+    "partials",
+    "counts",
+    "results"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "aggregate": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/aggregate"
+      },
+      "minItems": 2
+    },
+    "partials": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/partial"
+        },
+        "minItems": 1
+      },
+      "minItems": 2
+    },
+    "counts": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 2
+    },
+    "results": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "point": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decimal"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "aggregate": {
+      "type": "object",
+      "required": [
+        "c1",
+        "c2"
+      ],
+      "properties": {
+        "c1": {
+          "$ref": "#/$defs/point"
+        },
+        "c2": {
+          "$ref": "#/$defs/point"
+        }
+      },
+      "additionalProperties": false
+    },
+    "partial": {
+      "type": "object",
+      "required": [
+        "trustee",
+        "D",
+        "proof"
+      ],
+      "properties": {
+        "trustee": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "D": {
+          "$ref": "#/$defs/point"
+        },
+        "proof": {
+          "type": "object",
+          "required": [
+            "a1",
+            "a2",
+            "z"
+          ],
+          "properties": {
+            "a1": {
+              "$ref": "#/$defs/point"
+            },
+            "a2": {
+              "$ref": "#/$defs/point"
+            },
+            "z": {
+              "$ref": "#/$defs/decimal"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
