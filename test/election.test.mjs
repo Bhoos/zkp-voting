@@ -16,12 +16,15 @@ const resign = (b) => ({ ...b, digest: boardDigest(b) }); // a dishonest board r
 const failed = async (e, b, t) => (await verifyElection(e, b, t)).checks.filter((c) => !c.ok).map((c) => c.name);
 
 // ---- one honest booth election shared by the tests ----
-const choices = [0, 2, 2, 1];
+const { candidates, treeDepth } = JSON.parse(readFileSync(process.env.ELECTION_CONFIG ?? new URL('../config/election.json', import.meta.url)));
+const last = candidates.length - 1;
+const choices = [0, last, last, 1];
 const { trustees, transcript } = runDKG(3, 2);
 const tokens = printTokens(6);
 const election = createElection({
   name: 'test',
-  candidates: ['A', 'B', 'C'],
+  candidates,
+  treeDepth,
   dkgTranscript: transcript,
   commitments: tokens.map((t) => t.commitment),
   verificationKey: JSON.parse(readFileSync(new URL('../build/verification_key.json', import.meta.url))),
@@ -45,7 +48,7 @@ const boardJson = board.close();
 const tally = runTally(election, boardJson, [trustees[0], trustees[2]]);
 
 test('honest booth election tallies correctly and verifies', async () => {
-  assert.deepEqual(tally.counts, [1, 1, 2]);
+  assert.deepEqual(tally.counts, candidates.map((_, i) => choices.filter((choice) => choice === i).length));
   assert.deepEqual(await failed(election, boardJson, tally), []);
 });
 
@@ -75,7 +78,7 @@ test('audit kiosk catches a cheating booth device', async () => {
   const p = new Precinct('Q', election, tokens);
   const bad = p.booth({ cheat: true });
   await bad.mark(p.checkIn('x'), 1);
-  assert.match(auditKiosk(election, bad.spoil().opening, 1), /recorded candidate 2, not 1/);
+  assert.match(auditKiosk(election, bad.spoil().opening, 1), new RegExp(`recorded candidate ${(1 + 1) % candidates.length}, not 1`));
   const good = p.booth();
   await good.mark(p.checkIn('y'), 1);
   assert.equal(auditKiosk(election, good.spoil().opening, 1), 'ok');
@@ -86,22 +89,32 @@ test('board rejects reused tokens, foreign trees and tampered ballots', async ()
   const { ballot } = await prepareBallot(election, tokens[0], 1);
   await b.submit(ballot);
   await assert.rejects(b.submit(ballot), /double vote/);
-  await assert.rejects(b.submit({ ...ballot, c2: [ballot.c2[1], ballot.c2[0], ballot.c2[2]] }), /invalid ballot proof/);
+  await assert.rejects(b.submit({ ...ballot, c2: [ballot.c2[1], ballot.c2[0], ...ballot.c2.slice(2)] }), /invalid ballot proof/);
 
   const outsider = createIdentity();
-  const fake = createElection({ ...election, dkgTranscript: transcript, commitments: [...election.voters.commitments, outsider.commitment] });
+  const fake = createElection({ ...election, treeDepth: election.voters.depth, dkgTranscript: transcript, commitments: [...election.voters.commitments, outsider.commitment] });
   await assert.rejects(b.submit((await prepareBallot(fake, outsider, 0)).ballot), /invalid ballot proof/);
 });
 
 test('circuit refuses invalid votes', async () => {
-  for (const vote of [[1, 1, 0], [0, 0, 0], [2, 0, 0]]) await assert.rejects(prepareBallot(election, tokens[1], 0, { vote }));
+  const zeros = candidates.map(() => 0);
+  for (const vote of [[1, 1, ...zeros.slice(2)], zeros, [2, ...zeros.slice(1)]]) {
+    await assert.rejects(prepareBallot(election, tokens[1], 0, { vote }));
+  }
+});
+
+test('prover rejects artifacts built for another tree depth', async () => {
+  const wrongDepth = clone(election);
+  wrongDepth.voters.depth += 1;
+  await assert.rejects(prepareBallot(wrongDepth, tokens[0], 0), /circuit artifacts do not match election configuration/);
 });
 
 test('verifier catches every kind of tampering', async () => {
   const expectFail = async (name, e, b, t) => assert.ok((await failed(e, b, t)).includes(name), name);
 
   let t = clone(tally);
-  t.counts = [2, 0, 2];
+  t.counts = [...t.counts];
+  t.counts[0] += 1;
   await expectFail('Published counts match the decrypted aggregate', election, boardJson, t);
 
   let b = clone(boardJson);
@@ -114,7 +127,7 @@ test('verifier catches every kind of tampering', async () => {
 
   // Insider stuffs a ballot using an unissued token: valid proof, but exceeds check-ins.
   b = clone(boardJson);
-  b.entries.push((await prepareBallot(election, precinct.stack[0], 2)).ballot);
+  b.entries.push((await prepareBallot(election, precinct.stack[0], last)).ballot);
   b.root = boardRoot(b.entries.map(ballotHash));
   b = resign(b);
   await expectFail('Cast ballots do not exceed check-ins', election, b, runTally(election, b, [trustees[0], trustees[1]]));
@@ -127,7 +140,7 @@ test('verifier catches every kind of tampering', async () => {
   await expectFail('No nullifier is used twice', election, b, runTally(election, b, [trustees[0], trustees[1]]));
 
   b = clone(boardJson);
-  b.spoiled[0].vote = [0, 1, 0];
+  b.spoiled[0].vote = candidates.map((_, i) => Number(i === 1));
   b = resign(b);
   await expectFail('Spoiled ballot openings are consistent', election, b, tally);
 

@@ -2,7 +2,7 @@
 // and the ballot-marking device with the cast-or-spoil (Benaloh) choice.
 import { randomInt } from 'node:crypto';
 import { createIdentity, prepareBallot, openingMatches } from './voter.mjs';
-import { trackingCode, N_CANDIDATES } from './election.mjs';
+import { trackingCode } from './election.mjs';
 
 /**
  * The authority prints sealed ballot tokens, the digital analogue of blank
@@ -75,7 +75,7 @@ export class BoothDevice {
   }
 
   async mark(token, choice) {
-    const recorded = this.cheat ? (choice + 1) % N_CANDIDATES : choice;
+    const recorded = this.cheat ? (choice + 1) % this.precinct.election.candidates.length : choice;
     this.session = await prepareBallot(this.precinct.election, token, recorded);
     return trackingCode(this.session.ballot);
   }

@@ -3,10 +3,8 @@
 //  - BoardLog: SHA-256 tree over bulletin-board entries, for voter receipts.
 import { poseidon, sha256 } from './crypto.mjs';
 
-export const TREE_DEPTH = 10;
-
 export class PoseidonTree {
-  constructor(depth = TREE_DEPTH, leaves = []) {
+  constructor(depth, leaves = []) {
     this.depth = depth;
     this.zeros = [0n];
     for (let i = 1; i <= depth; i++) this.zeros.push(poseidon([this.zeros[i - 1], this.zeros[i - 1]]));

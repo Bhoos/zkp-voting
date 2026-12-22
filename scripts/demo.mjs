@@ -7,8 +7,10 @@ import { Precinct, printTokens, auditKiosk } from '../src/booth.mjs';
 import { verifyElection } from '../src/verify.mjs';
 
 const step = (s) => console.log(`\n=== ${s} ===`);
-const candidates = ['Alice', 'Bob', 'Carol'];
-const choices = [0, 1, 0, 2, 0, 1, 0, 2, 1, 0]; // expected: Alice 5, Bob 3, Carol 2
+const config = JSON.parse(readFileSync(process.env.ELECTION_CONFIG ?? new URL('../config/election.json', import.meta.url)));
+const { candidates, treeDepth } = config;
+const choices = [0, 1, 0, 2, 0, 1, 0, 2, 1, 0].map((c, i) =>
+  candidates.length > 3 && i === 9 ? candidates.length - 1 : c % candidates.length);
 
 step('1. Trustees run distributed key generation (t=3 of n=5)');
 const { trustees, transcript } = runDKG(5, 3);
@@ -18,6 +20,7 @@ const tokens = printTokens(12);
 const election = createElection({
   name: 'booth-demo-2026',
   candidates,
+  treeDepth,
   dkgTranscript: transcript,
   commitments: tokens.map((t) => t.commitment),
   verificationKey: JSON.parse(readFileSync(new URL('../build/verification_key.json', import.meta.url))),
@@ -62,19 +65,19 @@ try {
   // Insider replays an issued token, forges an outsider token, and tries an overvote.
   const insider = precinct.booth();
   const used = tokens.find((t) => !precinct.stack.includes(t));
-  await insider.mark(used, 2);
+  await insider.mark(used, 2 % candidates.length);
   try {
     insider.cast();
   } catch (e) {
     console.log(`Insider replays a voter's token: ${e.message} ✓`);
   }
   const outsider = createIdentity();
-  const fake = createElection({ ...election, dkgTranscript: transcript, commitments: [...election.voters.commitments, outsider.commitment] });
-  precinct.castBox.push((await prepareBallot(fake, outsider, 2)).ballot);
+  const fake = createElection({ ...election, treeDepth, dkgTranscript: transcript, commitments: [...election.voters.commitments, outsider.commitment] });
+  precinct.castBox.push((await prepareBallot(fake, outsider, 2 % candidates.length)).ballot);
   try {
-    await prepareBallot(election, precinct.stack[0], 0, { vote: [1, 1, 0] });
+    await prepareBallot(election, precinct.stack[0], 0, { vote: candidates.map((_, i) => i < 2 ? 1 : 0) });
   } catch {
-    console.log('Overvote [1,1,0]: no valid proof can be produced ✓');
+    console.log('Overvote: no valid proof can be produced ✓');
   }
 }
 

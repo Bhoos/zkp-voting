@@ -7,7 +7,7 @@ Each phase ends in something that can be demonstrated and verified with `npm run
 ## Status today (Phase 0: prototype) ✅
 
 - Feldman DKG (5 trustees, threshold 3), exponential ElGamal on BabyJubJub, Chaum–Pedersen decryption proofs.
-- Groth16 ballot circuit `Ballot(10, 3)`: token membership, nullifier, one-hot vote, correct encryption.
+- Configurable Groth16 ballot circuit `Ballot(treeDepth, candidates.length)`: token membership, nullifier, one-hot vote, correct encryption.
 - Single precinct with booth devices, cast-or-spoil, audit kiosk, tracking codes, shuffled board, homomorphic tally.
 - Universal verifier covering all 10 checks in DESIGN §4.7.
 - Tests: `test/crypto.test.mjs`, `test/election.test.mjs`; demo with a compromised booth.
@@ -20,7 +20,7 @@ Goal: a codebase others can work on safely.
 |---|---|---|
 | 1.1 | CI on GitHub Actions: install, cached trusted setup, `npm test`, `npm run demo && npm run verify` | Every PR runs green |
 | 1.2 | Cache or publish dev setup artifacts (`build/`) so CI doesn't rerun the 3–4 min setup | CI under 5 minutes |
-| 1.3 | Parameterize the circuit (candidates, tree depth) from election config instead of fixed `Ballot(10, 3)` | Demo runs with 2, 3 and 8 candidates |
+| 1.3 | Parameterize the circuit (candidates, tree depth) from election config instead of fixed `Ballot(10, 3)` | Done: demo runs with 2, 3 and 8 candidates |
 | 1.4 | Versioned JSON schemas for `election.json`, `board.json`, `tally.json` | Verifier rejects malformed records with clear errors |
 | 1.5 | Negative test suite: tampered board, bad decryption share, overvote, forged token, extra ballots | Each attack has a test that fails verification |
 | 1.6 | Add a license and contribution guide | Files in repo |

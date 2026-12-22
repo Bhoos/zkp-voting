@@ -112,5 +112,3 @@ template Ballot(depth, nCand) {
         add[i].yout === c2[i][1];
     }
 }
-
-component main { public [root, electionId, pk, nullifier, c1, c2] } = Ballot(10, 3);

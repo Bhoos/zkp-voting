@@ -3,11 +3,12 @@
 import { G, IDENTITY, add, eq, mul, ptFromJson, onCurve, inSubgroup } from './crypto.mjs';
 import { PoseidonTree, boardRoot } from './merkle.mjs';
 import { verifyPartial, combine } from './trustees.mjs';
-import { aggregate, ballotHash, boardDigest, verifyBallotProof, N_CANDIDATES } from './election.mjs';
+import { aggregate, ballotHash, boardDigest, verifyBallotProof } from './election.mjs';
 import { openingMatches } from './voter.mjs';
 
 export async function verifyElection(election, board, tally, log = () => {}) {
   const checks = [];
+  const nCandidates = election.candidates.length;
   const check = (name, ok, detail = '') => {
     checks.push({ name, ok, detail });
     log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (${detail})` : ''}`);
@@ -50,7 +51,7 @@ export async function verifyElection(election, board, tally, log = () => {}) {
     if (seen.has(b.nullifier)) dupes++;
     seen.add(b.nullifier);
     const pts = [...b.c1, ...b.c2].map(ptFromJson);
-    if (b.c1.length !== N_CANDIDATES || b.c2.length !== N_CANDIDATES || !pts.every(onCurve)) malformed++;
+    if (b.c1.length !== nCandidates || b.c2.length !== nCandidates || !pts.every(onCurve)) malformed++;
     else if (!(await verifyBallotProof(election, b))) badProofs++;
   }
   check('All ballots are well-formed', malformed === 0, malformed ? `${malformed} malformed` : '');
@@ -58,14 +59,14 @@ export async function verifyElection(election, board, tally, log = () => {}) {
   check('No nullifier is used twice', dupes === 0, dupes ? `${dupes} duplicates` : '');
 
   // 5. Aggregate ciphertexts are the homomorphic sum of the board.
-  const sums = aggregate(board.entries);
+  const sums = aggregate(board.entries, nCandidates);
   const aggOk = sums.every((s, i) =>
     eq(s.c1, ptFromJson(tally.aggregate[i].c1)) && eq(s.c2, ptFromJson(tally.aggregate[i].c2)));
   check('Aggregate ciphertexts equal the sum of all ballots', aggOk);
 
   // 6. Partial decryptions: enough distinct trustees, each with a valid proof.
   let partialsOk = true;
-  for (let i = 0; i < N_CANDIDATES; i++) {
+  for (let i = 0; i < nCandidates; i++) {
     const ps = tally.partials[i];
     const ids = new Set(ps.map((p) => p.trustee));
     if (ids.size !== ps.length || ids.size < trustees.t) partialsOk = false;
@@ -78,7 +79,7 @@ export async function verifyElection(election, board, tally, log = () => {}) {
   // 7. Published counts are exactly what the aggregate decrypts to.
   let countsOk = partialsOk;
   if (partialsOk) {
-    for (let i = 0; i < N_CANDIDATES; i++) {
+    for (let i = 0; i < nCandidates; i++) {
       const M = combine(sums[i].c2, tally.partials[i]);
       countsOk &&= eq(M, mul(G, BigInt(tally.counts[i])));
     }

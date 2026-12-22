@@ -2,9 +2,10 @@
 // openings, and the voter's at-home tracking-code check.
 import * as snarkjs from 'snarkjs';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { poseidon, randomScalar, encrypt, ptToJson, ptFromJson, eq, P } from './crypto.mjs';
 import { PoseidonTree, verifyBoardInclusion } from './merkle.mjs';
-import { N_CANDIDATES, trackingCode, ballotHash, boardDigest } from './election.mjs';
+import { trackingCode, ballotHash, boardDigest } from './election.mjs';
 
 const BUILD = fileURLToPath(new URL('../build/', import.meta.url));
 export const WASM = BUILD + 'ballot_js/ballot.wasm';
@@ -25,13 +26,17 @@ export function createIdentity() {
  * `override` lets tests simulate a cheating device or an invalid vote.
  */
 export async function prepareBallot(election, identity, choice, override = {}) {
+  const built = JSON.parse(readFileSync(BUILD + 'circuit-config.json', 'utf8'));
+  if (built.treeDepth !== election.voters.depth || built.nCandidates !== election.candidates.length) {
+    throw new Error('circuit artifacts do not match election configuration; run npm run setup');
+  }
   const tree = new PoseidonTree(election.voters.depth, election.voters.commitments);
   const leafIndex = tree.leaves.findIndex((l) => l === identity.commitment);
   if (leafIndex < 0) throw new Error('voter not registered');
   const { pathElements, pathIndices } = tree.path(leafIndex);
 
   const pk = ptFromJson(election.trustees.publicKey);
-  const vote = override.vote ?? Array.from({ length: N_CANDIDATES }, (_, i) => (i === choice ? 1 : 0));
+  const vote = override.vote ?? Array.from({ length: election.candidates.length }, (_, i) => (i === choice ? 1 : 0));
   const rand = vote.map(() => randomScalar());
   const cts = vote.map((v, i) => encrypt(pk, v, rand[i]));
   const nullifier = poseidon([identity.secret, BigInt(election.electionId)]);
@@ -61,7 +66,7 @@ export async function prepareBallot(election, identity, choice, override = {}) {
 /** True if (vote, rand) is the exact opening of the ballot's ciphertexts. */
 export function openingMatches(election, ballot, audit) {
   const pk = ptFromJson(election.trustees.publicKey);
-  return audit.vote.length === N_CANDIDATES && audit.vote.every((v, i) => {
+  return audit.vote.length === election.candidates.length && audit.vote.every((v, i) => {
     const ct = encrypt(pk, v, BigInt(audit.rand[i]));
     return eq(ct.c1, ptFromJson(ballot.c1[i])) && eq(ct.c2, ptFromJson(ballot.c2[i]));
   });
