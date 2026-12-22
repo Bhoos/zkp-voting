@@ -5,15 +5,21 @@ import { PoseidonTree, boardRoot } from './merkle.mjs';
 import { verifyPartial, combine } from './trustees.mjs';
 import { aggregate, ballotHash, boardDigest, verifyBallotProof } from './election.mjs';
 import { openingMatches } from './voter.mjs';
+import { validateRecords } from './schema.mjs';
 
 export async function verifyElection(election, board, tally, log = () => {}) {
   const checks = [];
-  const nCandidates = election.candidates.length;
   const check = (name, ok, detail = '') => {
     checks.push({ name, ok, detail });
     log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (${detail})` : ''}`);
     return ok;
   };
+  const schemaErrors = validateRecords(election, board, tally);
+  if (schemaErrors.length) {
+    for (const error of schemaErrors) check('Record schema', false, error);
+    return { ok: false, checks };
+  }
+  const nCandidates = election.candidates.length;
 
   // 1. Election key comes from the trustees' public DKG transcript.
   const { trustees } = election;
@@ -88,6 +94,8 @@ export async function verifyElection(election, board, tally, log = () => {}) {
     election.candidates.map((c, i) => `${c}=${tally.counts[i]}`).join(', '));
   check('Counts sum to the number of ballots',
     tally.counts.reduce((a, b) => a + b, 0) === board.entries.length);
+  check('Published results match candidate counts',
+    election.candidates.every((name, i) => tally.results[name] === tally.counts[i]));
 
   return { ok: checks.every((c) => c.ok), checks };
 }

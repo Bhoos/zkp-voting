@@ -50,6 +50,8 @@ npm test
 
 `npm run demo` runs one precinct with 10 voters and two booths, one of which is compromised. It shows the audit kiosk catching the bad booth, and the system refusing a double check-in, a replayed token, a forged token and an overvote. Then it posts the board, has voters check their codes, tallies, and verifies. Public records go to `out/`.
 
+The three public records use version 1 of the JSON schemas in `schemas/`. Each has a `schemaVersion` field. `npm run verify` checks their structure and candidate-dependent lengths before cryptographic verification, and reports the path of any malformed field. Regenerate older records with `npm run demo` before verifying them.
+
 ## Limits of the prototype
 
 - Circuit parameters are chosen at setup time; changing the candidate count or tree depth requires a new Groth16 setup.

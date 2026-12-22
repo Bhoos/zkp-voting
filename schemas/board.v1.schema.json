@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zkf-voting:schemas:board.v1.schema.json",
+  "title": "board.json version 1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "entries",
+    "root",
+    "spoiled",
+    "precincts",
+    "digest"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ballot"
+      }
+    },
+    "root": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "spoiled": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/spoiled"
+      }
+    },
+    "precincts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/precinct"
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "point": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decimal"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "groth16Proof": {
+      "type": "object",
+      "required": [
+        "pi_a",
+        "pi_b",
+        "pi_c",
+        "protocol",
+        "curve"
+      ],
+      "properties": {
+        "pi_a": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/decimal"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "pi_b": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/decimal"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "pi_c": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/decimal"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "protocol": {
+          "const": "groth16"
+        },
+        "curve": {
+          "const": "bn128"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ballot": {
+      "type": "object",
+      "required": [
+        "nullifier",
+        "c1",
+        "c2",
+        "proof"
+      ],
+      "properties": {
+        "nullifier": {
+          "$ref": "#/$defs/decimal"
+        },
+        "c1": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "c2": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "proof": {
+          "$ref": "#/$defs/groth16Proof"
+        }
+      },
+      "additionalProperties": false
+    },
+    "spoiled": {
+      "type": "object",
+      "required": [
+        "c1",
+        "c2",
+        "vote",
+        "rand"
+      ],
+      "properties": {
+        "c1": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "c2": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "vote": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "minItems": 2
+        },
+        "rand": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/decimal"
+          },
+          "minItems": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "precinct": {
+      "type": "object",
+      "required": [
+        "id",
+        "checkIns"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checkIns": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
