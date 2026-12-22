@@ -1,5 +1,7 @@
 // End-to-end booth election demo. Writes the public records to out/ and verifies them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
+import { attestAccounting } from '../src/accounting.mjs';
 import { runDKG } from '../src/trustees.mjs';
 import { createElection, BulletinBoard, runTally } from '../src/election.mjs';
 import { prepareBallot, createIdentity, checkTrackingCode } from '../src/voter.mjs';
@@ -17,11 +19,13 @@ const { trustees, transcript } = runDKG(5, 3);
 
 step('2. Authority prints 12 sealed ballot tokens; their commitments are published');
 const tokens = printTokens(12);
+const observerKeys = ['observer-a', 'observer-b'].map((id) => ({ id, ...generateKeyPairSync('ed25519') }));
 const election = createElection({
   name: 'booth-demo-2026',
   candidates,
   treeDepth,
   dkgTranscript: transcript,
+  observers: observerKeys.map(({ id, publicKey }) => ({ id, precinctId: 'P-01', publicKey: publicKey.export({ type: 'spki', format: 'pem' }) })),
   commitments: tokens.map((t) => t.commitment),
   verificationKey: JSON.parse(readFileSync(new URL('../build/verification_key.json', import.meta.url))),
 });
@@ -83,6 +87,9 @@ try {
 
 step('5. Polls close: ballots shuffled and posted');
 for (const r of await precinct.closePolls(board)) console.log(`Rejected ${r.code}: ${r.reason} ✓`);
+// Simulated independent input from a paper custodian, not the booth's cast box.
+const paperRecord = { precinctId: 'P-01', deposited: choices.length, checkIns: choices.length, evidence: 'simulated' };
+board.recordPaperAccounting({ ...paperRecord, attestations: observerKeys.map(({ id, privateKey }) => attestAccounting(election.electionId, paperRecord, id, privateKey)) });
 const boardJson = board.close();
 console.log(`${boardJson.entries.length} ballots, ${boardJson.spoiled.length} spoiled, digest ${boardJson.digest.slice(0, 16)}…`);
 

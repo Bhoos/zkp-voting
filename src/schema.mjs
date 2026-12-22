@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const schemas = Object.fromEntries(['election', 'board', 'tally'].map((name) => [
   name,
-  JSON.parse(readFileSync(new URL(`../schemas/${name}.v1.schema.json`, import.meta.url), 'utf8')),
+  JSON.parse(readFileSync(new URL(`../schemas/${name}.v${name === 'board' ? 2 : 1}.schema.json`, import.meta.url), 'utf8')),
 ]));
 
 function validate(schema, value, root, path, errors) {
@@ -75,6 +75,24 @@ export function validateRecords(election, board, tally) {
   board.spoiled.forEach((s, i) => {
     for (const key of ['c1', 'c2', 'vote', 'rand']) sameLength(`board.spoiled[${i}].${key}`, s[key]);
   });
+  const precinctIds = board.precincts.map((p) => p.id);
+  const observerIds = election.observers.map((o) => o.id);
+  if (new Set(observerIds).size !== observerIds.length) errors.push('election.observers: duplicate observer ID');
+  const configuredPrecincts = new Set(election.observers.map((o) => o.precinctId));
+  for (const id of configuredPrecincts) {
+    const keys = election.observers.filter((o) => o.precinctId === id).map((o) => o.publicKey);
+    if (keys.length < 2 || new Set(keys).size < 2) errors.push(`election.observers: precinct ${id} needs two distinct observer keys`);
+  }
+  if (configuredPrecincts.size !== precinctIds.length || precinctIds.some((id) => !configuredPrecincts.has(id))) {
+    errors.push('board.precincts: must contain every election-configured precinct');
+  }
+  const paperIds = board.paperAccounting.map((p) => p.precinctId);
+  if (new Set(precinctIds).size !== precinctIds.length) errors.push('board.precincts: duplicate precinct ID');
+  if (new Set(paperIds).size !== paperIds.length) errors.push('board.paperAccounting: duplicate precinct ID');
+  if (precinctIds.length !== paperIds.length || paperIds.some((id) => !precinctIds.includes(id))) {
+    errors.push('board.paperAccounting: must contain one record for each precinct');
+  }
+  board.entries.forEach((b, i) => { if (!precinctIds.includes(b.precinctId)) errors.push(`board.entries[${i}].precinctId: unknown precinct`); });
   for (const key of ['aggregate', 'partials', 'counts']) sameLength(`tally.${key}`, tally[key]);
   const resultNames = Object.keys(tally.results);
   if (resultNames.length !== n || resultNames.some((name) => !election.candidates.includes(name))) {
