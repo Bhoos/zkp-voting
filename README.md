@@ -50,13 +50,15 @@ npm test
 
 `npm run demo` runs one precinct with 10 voters and two booths, one of which is compromised. It shows the audit kiosk catching the bad booth, and the system refusing a double check-in, a replayed token, a forged token and an overvote. Then it posts the board, has voters check their codes, tallies, and verifies. Public records go to `out/`.
 
-The three public records use version 1 of the JSON schemas in `schemas/`. Each has a `schemaVersion` field. `npm run verify` checks their structure and candidate-dependent lengths before cryptographic verification, and reports the path of any malformed field. Regenerate older records with `npm run demo` before verifying them.
+The election and tally records use schema version 1; the board uses version 2. Every electronic cast has a precinct ID. The verifier compares each precinct's electronic cast count with its deposited paper count, and separately checks the check-in bound. Two distinct, election-configured observers must sign each precinct's accounting record. The demo generates temporary observer keys and signs **simulated** paper counts; its signatures demonstrate the protocol, not physical independence. Regenerate older records with `npm run demo` before verifying them.
+
+See [paper custody and audit procedures](docs/PAPER_CAST_AND_RECONCILIATION.md) for the operational steps needed before this reconciliation has evidentiary value.
 
 ## Limits of the prototype
 
 - Circuit parameters are chosen at setup time; changing the candidate count or tree depth requires a new Groth16 setup.
 - Groth16 setup is local and single-party: **not secure for a real election**.
-- One authority generates all tokens; reconciliation (ballots ≤ check-ins) bounds, but doesn't prevent, insider stuffing.
-- No paper trail or risk-limiting audit yet.
+- One authority generates all tokens. Simulated paper counts detect a count mismatch, but cannot establish that physical ballots exist or that their choices match the electronic tally.
+- No physical paper trail or risk-limiting audit yet.
 - Auditors verify each ballot proof individually rather than one recursive proof.
 - Everything runs in one process.

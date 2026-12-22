@@ -6,6 +6,7 @@ import { verifyPartial, combine } from './trustees.mjs';
 import { aggregate, ballotHash, boardDigest, verifyBallotProof } from './election.mjs';
 import { openingMatches } from './voter.mjs';
 import { validateRecords } from './schema.mjs';
+import { verifyAccounting } from './accounting.mjs';
 
 export async function verifyElection(election, board, tally, log = () => {}) {
   const checks = [];
@@ -35,12 +36,21 @@ export async function verifyElection(election, board, tally, log = () => {}) {
   // 3. Board integrity.
   const hashes = board.entries.map(ballotHash);
   check('Bulletin board root matches its entries', boardRoot(hashes) === board.root, `${hashes.length} ballots`);
-  check('Bulletin board digest covers cast, spoiled and precinct records', boardDigest(board) === board.digest);
+  check('Bulletin board digest covers cast, spoiled, precinct and paper accounting records', boardDigest(board) === board.digest);
 
   // Reconciliation: no more ballots than people the poll workers checked in.
   const checkIns = board.precincts.reduce((n, p) => n + p.checkIns, 0);
   check('Cast ballots do not exceed check-ins', hashes.length <= checkIns,
     `${hashes.length} ballots, ${checkIns} check-ins`);
+  for (const paper of board.paperAccounting) {
+    const casts = board.entries.filter((ballot) => ballot.precinctId === paper.precinctId).length;
+    check('Electronic casts match deposited paper count', casts === paper.deposited,
+      `precinct ${paper.precinctId}: ${casts} electronic casts, ${paper.deposited} paper deposits`);
+    const errors = verifyAccounting(election, paper);
+    if (board.precincts.find((p) => p.id === paper.precinctId)?.checkIns !== paper.checkIns) errors.push('signed check-ins differ from precinct record');
+    check('Independent paper accounting attestations verify', errors.length === 0,
+      `precinct ${paper.precinctId}${errors.length ? `: ${errors.join('; ')}` : ''}`);
+  }
 
   // Spoiled ballots: each published opening must match its ciphertexts and be a valid vote.
   const badSpoiled = board.spoiled.filter((s) =>

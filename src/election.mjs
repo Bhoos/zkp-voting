@@ -14,10 +14,11 @@ export function electionIdFor(name) {
  * Builds the public election record once registration has closed.
  * `commitments` is the full public list of registered voter commitments.
  */
-export function createElection({ name, candidates, dkgTranscript, commitments, verificationKey, treeDepth }) {
+export function createElection({ name, candidates, dkgTranscript, commitments, verificationKey, treeDepth, observers }) {
   if (!Array.isArray(candidates) || candidates.length < 2) throw new Error('at least two candidates required');
   if (!Number.isInteger(treeDepth) || treeDepth < 1 || treeDepth > 30) throw new Error('invalid tree depth');
   if (verificationKey.nPublic !== 5 + 4 * candidates.length) throw new Error('verification key does not match candidate count');
+  if (!Array.isArray(observers) || observers.length < 2) throw new Error('at least two configured observers required');
   const tree = new PoseidonTree(treeDepth, commitments);
   return {
     schemaVersion: 1,
@@ -31,6 +32,7 @@ export function createElection({ name, candidates, dkgTranscript, commitments, v
       root: tree.root().toString(),
     },
     verificationKey,
+    observers,
   };
 }
 
@@ -47,7 +49,7 @@ export function publicSignals(election, ballot) {
 }
 
 export function ballotHash(ballot) {
-  return sha256(JSON.stringify({ nullifier: ballot.nullifier, c1: ballot.c1, c2: ballot.c2, proof: ballot.proof }));
+  return sha256(JSON.stringify({ nullifier: ballot.nullifier, c1: ballot.c1, c2: ballot.c2, proof: ballot.proof, precinctId: ballot.precinctId }));
 }
 
 export async function verifyBallotProof(election, ballot) {
@@ -63,14 +65,15 @@ export function trackingCode(ballot) {
   return h.slice(0, 16).toUpperCase().match(/.{4}/g).join('-');
 }
 
-/** Digest over everything the board publishes; in production, signed by independent observers. */
+/** Digest over everything the board publishes. Observer signatures protect the accounting separately. */
 export function boardDigest(boardJson) {
-  return sha256(JSON.stringify({ root: boardJson.root, spoiled: boardJson.spoiled, precincts: boardJson.precincts }));
+  return sha256(JSON.stringify({ schemaVersion: boardJson.schemaVersion, root: boardJson.root, spoiled: boardJson.spoiled, precincts: boardJson.precincts, paperAccounting: boardJson.paperAccounting }));
 }
 
 /**
  * Append-only bulletin board. Rejects invalid proofs and reused nullifiers.
- * Holds cast ballots, spoiled (audited) ballots, and per-precinct check-in counts.
+ * Holds cast ballots, spoiled (audited) ballots, precinct check-ins, and
+ * separately supplied paper accounting records.
  */
 export class BulletinBoard {
   constructor(election) {
@@ -78,6 +81,7 @@ export class BulletinBoard {
     this.entries = [];
     this.spoiled = [];
     this.precincts = [];
+    this.paperAccounting = [];
     this.nullifiers = new Set();
   }
 
@@ -100,6 +104,11 @@ export class BulletinBoard {
     this.precincts.push(p);
   }
 
+  recordPaperAccounting(record) {
+    if (this.closed) throw new Error('board is closed');
+    this.paperAccounting.push(record);
+  }
+
   close() {
     this.closed = true;
     return this.toJSON();
@@ -116,8 +125,8 @@ export class BulletinBoard {
   }
 
   toJSON() {
-    const json = { entries: this.entries, root: boardRoot(this.hashes()), spoiled: this.spoiled, precincts: this.precincts };
-    return { schemaVersion: 1, ...json, digest: boardDigest(json) };
+    const json = { schemaVersion: 2, entries: this.entries, root: boardRoot(this.hashes()), spoiled: this.spoiled, precincts: this.precincts, paperAccounting: this.paperAccounting };
+    return { ...json, digest: boardDigest(json) };
   }
 }
 

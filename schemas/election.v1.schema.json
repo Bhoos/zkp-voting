@@ -10,7 +10,8 @@
     "candidates",
     "trustees",
     "voters",
-    "verificationKey"
+    "verificationKey",
+    "observers"
   ],
   "properties": {
     "schemaVersion": {
@@ -194,6 +195,33 @@
         }
       },
       "additionalProperties": false
+    },
+    "observers": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "precinctId",
+          "publicKey"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "precinctId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publicKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,

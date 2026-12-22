@@ -50,7 +50,7 @@ export class Precinct {
     const rejected = [];
     for (const b of shuffle(this.castBox)) {
       try {
-        await board.submit(b);
+        await board.submit({ ...b, precinctId: this.id });
       } catch (e) {
         rejected.push({ code: trackingCode(b), reason: e.message });
       }
