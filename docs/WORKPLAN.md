@@ -23,7 +23,7 @@ Goal: a codebase others can work on safely.
 | 1.3 | Parameterize the circuit (candidates, tree depth) from election config instead of fixed `Ballot(10, 3)` | Done: demo runs with 2, 3 and 8 candidates |
 | 1.4 | Versioned JSON schemas for `election.json`, `board.json`, `tally.json` | Done: verifier rejects malformed records with field paths |
 | 1.5 | Negative test suite: tampered board, bad decryption share, overvote, forged token, extra ballots | Each attack has a test that fails verification |
-| 1.6 | Add a license and contribution guide | Files in repo |
+| 1.6 | Add a license and contribution guide | Done: `LICENSE` and `CONTRIBUTING.md` |
 
 ## Phase 2: Cryptographic hardening
 
