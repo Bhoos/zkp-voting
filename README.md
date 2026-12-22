@@ -8,6 +8,9 @@ A prototype of a verifiable, private **booth voting** system built on zero-knowl
 
 See [DESIGN.md](DESIGN.md) for the full protocol, threat model and path to production, and [docs/WORKPLAN.md](docs/WORKPLAN.md) for the phased plan to get there.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) to help improve the project. The code is
+available under the [ISC license](LICENSE).
+
 ## How it works
 
 | Step | What happens | Code |
